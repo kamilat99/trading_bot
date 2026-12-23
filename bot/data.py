@@ -96,23 +96,30 @@ def _sec(url):
     return _get(url, headers={"User-Agent": SEC_UA})
 
 
-def sec_filings(symbol):
-    """(XBRL company facts, sorted earnings-release dates) for a symbol."""
+def sec_cik(symbol):
     tickers = cached_json("sec/tickers", 24 * 7,
                           lambda: _sec("https://www.sec.gov/files/company_tickers.json"))
     cik = next((v["cik_str"] for v in tickers.values() if v["ticker"] == symbol), None)
     if cik is None:
         raise LookupError(f"{symbol} has no SEC CIK")
-    facts = cached_json(f"sec/{symbol}_facts", 12,
-                        lambda: _sec(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"))
+    return cik
 
-    def releases():
-        sub = _sec(f"https://data.sec.gov/submissions/CIK{cik:010d}.json")["filings"]
+
+def sec_releases(symbol):
+    """Sorted earnings-release dates (8-K item 2.02, "Results of Operations")."""
+    def fetch():
+        sub = _sec(f"https://data.sec.gov/submissions/CIK{sec_cik(symbol):010d}.json")["filings"]
         parts = [sub["recent"]] + [_sec("https://data.sec.gov/submissions/" + f["name"])
-                                   for f in sub.get("files", [])]
-        # 8-K item 2.02 = "Results of Operations", i.e. the earnings release.
+                                   for f in sub.get("files", []) if f["filingTo"] >= "2013"]
         return sorted({d for p in parts for d, form, items in
                        zip(p["filingDate"], p["form"], p["items"])
                        if form == "8-K" and "2.02" in items})
+    return cached_json(f"sec/{symbol}_earnings", 12, fetch)
 
-    return facts, cached_json(f"sec/{symbol}_earnings", 12, releases)
+
+def sec_filings(symbol):
+    """(XBRL company facts, earnings-release dates) for a symbol."""
+    cik = sec_cik(symbol)
+    facts = cached_json(f"sec/{symbol}_facts", 12,
+                        lambda: _sec(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"))
+    return facts, sec_releases(symbol)
