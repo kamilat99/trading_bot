@@ -1,0 +1,54 @@
+[data]
+source = "yahoo"            # "yahoo" (no key) or "alpaca" (uses your Alpaca keys)
+start = "2014-01-01"
+
+[strategy]
+min_dollar_volume = 300e6   # median 20-day traded value; anything thinner is skipped
+min_conviction = 0.55       # 0..1 blend of technical and fundamental scores
+min_fundamental = 0.35      # hard veto below this
+tech_weight = 0.6
+stop_atr_min = 0.8          # structure-based stop, clamped to this ATR band
+stop_atr_max = 1.25
+target_r_breakout = 8.0
+target_r_pullback = 5.0
+min_rr = 3.0                # reward:risk at the WORST allowed entry price
+gap_atr = 0.25              # limit = signal close + this; never chase further
+breakeven_r = 1.5           # close at +1.5R -> stop to entry
+trail_start_r = 2.0         # close at +2R -> trail
+trail_atr = 3.0
+time_stop_bars = 15         # out if not at +0.5R by then
+max_hold_bars = 55
+earnings_entry_days = 6     # calendar days before estimated earnings: no new entries
+earnings_exit_days = 3      # exit ahead of earnings unless already at +2R
+
+[risk]
+equity = 100000             # backtest only; live uses the account's equity
+risk_per_trade = 0.0075     # of equity, at full conviction
+max_open_risk = 0.03
+max_weight = 0.35           # leverage-adjusted notional per position
+max_gross = 1.0             # leverage-adjusted; no margin
+max_cluster_weight = 0.60
+max_per_cluster = 2
+slippage_bps = 3            # per side
+
+# kind: "stock" uses its own SEC filings; "etf" uses its basket's filings.
+# Every symbol also gets a macro score (credit, index trend, volatility).
+[universe]
+SPY  = { kind = "etf", cluster = "index", basket = ["AAPL","MSFT","NVDA","AMZN","GOOGL","META","AVGO"] }
+QQQ  = { kind = "etf", cluster = "index", basket = ["AAPL","MSFT","NVDA","AMZN","GOOGL","META","AVGO"] }
+IWM  = { kind = "etf", cluster = "index" }
+SOXL = { kind = "etf", cluster = "semis", leverage = 3, basket = ["NVDA","AVGO","AMD","MU"] }
+AMD  = { kind = "stock", cluster = "semis" }
+NVDA = { kind = "stock", cluster = "semis" }
+AVGO = { kind = "stock", cluster = "semis" }
+MU   = { kind = "stock", cluster = "semis" }
+# Nebius resumed trading 2024-10-21; earlier bars are the former Yandex N.V.
+# Foreign filers do not tag earnings releases: put known dates in `earnings`.
+NBIS = { kind = "stock", cluster = "ai", start = "2024-10-21", earnings = [] }
+PLTR = { kind = "stock", cluster = "ai" }
+TSLA = { kind = "stock", cluster = "consumer" }
+AMZN = { kind = "stock", cluster = "consumer" }
+META = { kind = "stock", cluster = "megacap" }
+MSFT = { kind = "stock", cluster = "megacap" }
+AAPL = { kind = "stock", cluster = "megacap" }
+GOOGL = { kind = "stock", cluster = "megacap" }
