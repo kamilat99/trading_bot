@@ -93,11 +93,24 @@ def cmd_run(cfg, a):
     from .broker import Alpaca
     api = Alpaca(a.live)
     live.cycle(api, pipeline.build(cfg, fresh=True), cfg, Path("state/live" if a.live else "state/paper"))
+    if live.ALERTS:
+        raise SystemExit(f"{len(live.ALERTS)} alert(s) need attention")
+
+
+def cmd_check(cfg, a):
+    from . import data
+    from .broker import Alpaca
+    api = Alpaca()  # always paper
+    start = str((pd.Timestamp.now() - pd.Timedelta(days=30)).date())
+    px = data.prices("SPY", start, cfg["data"]["source"], fresh=True)["close"].iloc[-1]
+    print(f"Price data OK: SPY {px:.2f}")
+    live.check(api, px)
 
 
 def main():
     p = argparse.ArgumentParser(prog="bot")
     p.add_argument("--config", default="config.toml")
+    p.add_argument("--source", choices=["yahoo", "alpaca"], help="override [data] source")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("backtest", "robust"):
         q = sub.add_parser(name)
@@ -106,10 +119,13 @@ def main():
     sub.add_parser("research", help="do entry signals beat a matched control?"
                    ).add_argument("--fresh", action="store_true", help="use the second stock list")
     sub.add_parser("scan", help="today's signals, no orders")
+    sub.add_parser("check", help="test the Alpaca paper connection with an order that cannot fill")
     sub.add_parser("run", help="after-close trading cycle (paper by default)"
                    ).add_argument("--live", action="store_true")
     a = p.parse_args()
-    globals()[f"cmd_{a.cmd}"](pipeline.load_config(a.config), a)
+    cfg = pipeline.load_config(a.config)
+    cfg["data"]["source"] = a.source or cfg["data"]["source"]
+    globals()[f"cmd_{a.cmd}"](cfg, a)
 
 
 if __name__ == "__main__":

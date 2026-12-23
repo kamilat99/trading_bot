@@ -1,0 +1,76 @@
+name: Paper trading
+
+# Weekdays 22:17 UTC = 17:17 or 18:17 New York, always after the close.
+on:
+  schedule:
+    - cron: "17 22 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = test the Alpaca connection; run = the daily cycle; scan = signals only"
+        type: choice
+        options: [check, run, scan]
+        default: check
+
+permissions:
+  contents: write   # saves positions and journal to the paper-state branch
+
+concurrency:
+  group: paper-trading
+  cancel-in-progress: false
+
+jobs:
+  trade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MODE: ${{ inputs.mode || 'run' }}
+      APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+      APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+    steps:
+      - id: keys
+        run: |
+          if [ -n "$APCA_API_KEY_ID" ] && [ -n "$APCA_API_SECRET_KEY" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Paper trading is idle: add the APCA_API_KEY_ID and APCA_API_SECRET_KEY repository secrets."
+          fi
+      - if: steps.keys.outputs.ok
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - if: steps.keys.outputs.ok
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - if: steps.keys.outputs.ok
+        run: pip install -q -r requirements.txt && python -m pytest -q
+      - name: Load saved positions
+        id: state
+        if: steps.keys.outputs.ok
+        run: |
+          code=0
+          git ls-remote --exit-code origin refs/heads/paper-state > /dev/null || code=$?
+          if [ "$code" = 0 ]; then
+            git fetch origin paper-state
+            git worktree add -B paper-state state/paper FETCH_HEAD
+          elif [ "$code" = 2 ]; then      # branch does not exist yet
+            git worktree add --orphan -b paper-state state/paper
+          else
+            exit "$code"                  # never trade without knowing our own positions
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - name: Trade
+        if: steps.keys.outputs.ok
+        shell: bash                       # enables pipefail
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          python -m bot --source alpaca "$MODE" 2>&1 | tee "state/paper/last_$MODE.log" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save positions
+        if: always() && steps.state.outputs.ok
+        run: |
+          git config user.name "trading-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C state/paper add -A
+          git -C state/paper diff --cached --quiet || git -C state/paper commit -qm "$MODE $(date -u +%F)"
+          for i in 1 2 3 4; do git push origin paper-state && exit 0; sleep $((i * 5)); done
+          exit 1

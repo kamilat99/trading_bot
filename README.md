@@ -19,17 +19,27 @@ python -m bot scan                # latest signals, sends nothing
 python -m bot run                 # after-close cycle on your Alpaca PAPER account
 ```
 
-`run` needs `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`. Schedule it once per weekday
-after 16:15 New York time, on a machine that keeps the `state/` folder. Example crontab:
 
-```
-CRON_TZ=America/New_York
-45 16 * * 1-5  cd /path/to/trading_bot && python -m bot run >> run.log 2>&1
-```
+## Paper trading on GitHub Actions
+
+`.github/workflows/paper-trading.yml` runs every weekday at 22:17 UTC, after the New York close.
+
+1. In Alpaca, switch to the **Paper** account and generate API keys.
+2. In this repository: Settings > Secrets and variables > Actions > New repository secret.
+   Add `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`. Until both exist, the workflow does nothing.
+3. Actions > Paper trading > Run workflow, mode `check`. It places a 1-share SPY order at half
+   the market price, confirms the stop is attached, cancels it and prints `CHECK PASSED`.
+
+Positions, `journal.csv` and the latest logs are saved on the `paper-state` branch. Do not edit
+`state.json` there. To stop new entries, add a file named `HALT` to that branch; to stop everything,
+disable the workflow (stops already at Alpaca stay active). GitHub emails you if a run fails.
+
+To run it on your own machine instead, set the same two variables and use `python -m bot check`
+and then `python -m bot run` once per weekday after 16:15 New York time. Use one or the other,
+never both: each keeps its own record of positions.
 
 Real money needs live keys, `run --live`, and `TRADING_BOT_LIVE=I_ACCEPT_THE_RISK`.
-Create `state/paper/HALT` (or `state/live/HALT`) to stop new entries; open positions
-are still managed. Set `SEC_USER_AGENT` to your own contact string for SEC requests.
+A `HALT` file in the state folder stops new entries; open positions are still managed. Set `SEC_USER_AGENT` to your own contact string for SEC requests.
 
 ## How it adapts
 
@@ -99,7 +109,7 @@ omit companies that were later acquired or delisted.
 
 ## Limits
 
-The Alpaca client is tested against a fake broker only, so run it on paper first and compare
+The Alpaca client is tested against a fake broker only, so run `check` first and compare
 each cycle with the Alpaca dashboard. Daily bars cannot show intraday order; when a
 bar touches stop and target, the backtest assumes the stop. Yahoo's endpoint is
 unofficial; set `source = "alpaca"` once you have keys. Not financial advice.

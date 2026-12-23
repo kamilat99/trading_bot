@@ -14,6 +14,35 @@ from .strategy import Plan, Position, allocate, make_plan, manage
 
 PREFIX = "tbot-"
 STOPS = ("stop", "stop_limit")
+ALERTS = []     # problems a person must look at; `run` exits non-zero if there are any
+
+
+def alert(msg):
+    ALERTS.append(msg)
+    print("ALERT", msg)
+
+
+def check(api, price, sleep=time.sleep):
+    """Prove the account and bracket orders work: place one that cannot fill, then cancel it."""
+    a = api.account()
+    print(f"Account {a['status']}, equity {float(a['equity']):,.2f}, {len(api.positions())} positions")
+    if a["status"] != "ACTIVE" or a.get("trading_blocked"):
+        raise SystemExit("FAIL: account cannot trade")
+    pl = Plan("SPY", "", "check", "", round(price * .5, 2), round(price * .45, 2), round(price * .8, 2), 0, 0, 0, 1)
+    parent = api.bracket_buy(pl, f"{PREFIX}check-{int(time.time())}")
+    ids = {parent["id"], *(x["id"] for x in parent.get("legs") or [])}
+    try:
+        sleep(2)
+        mine = [o for o in api.open_orders() if o["id"] in ids]
+        if not any(o["side"] == "sell" and o["type"] in STOPS for o in mine):
+            raise SystemExit(f"FAIL: stop leg not visible: {[(o['type'], o['status']) for o in mine]}")
+        print("Bracket order accepted and its stop leg is visible")
+    finally:
+        api.cancel(parent["id"])
+    sleep(2)
+    if any(o["id"] in ids for o in api.open_orders()):
+        raise SystemExit("FAIL: test order still open, cancel it in the Alpaca dashboard")
+    print("Test order cancelled. CHECK PASSED")
 
 
 def load_state(path):
@@ -56,7 +85,7 @@ def cycle(api, feats, cfg, state_dir=Path("state/paper"), now=None, sleep=time.s
     day = str(feats["SPY"].index[-1].date())
     fresh = day == last_session(api, now)
     if not fresh:
-        print(f"WARN price data ends {day}, not the last session: no new entries or stop moves")
+        alert(f"price data ends {day}, not the last session: no new entries or stop moves")
 
     broker = {p["symbol"]: p for p in api.positions()}
     orders = api.open_orders()
@@ -127,7 +156,7 @@ def cycle(api, feats, cfg, state_dir=Path("state/paper"), now=None, sleep=time.s
                     api.stop_sell(sym, p.qty, p.stop)
                     print(f"PROTECT {sym}: stop {p.stop}")
                 except RuntimeError as e:  # keep going: other positions still need managing
-                    print(f"ALERT {sym} MAY HAVE NO STOP, check the broker now: {e}")
+                    alert(f"{sym} MAY HAVE NO STOP, check the broker now: {e}")
             for o in stops:
                 if p.stop > float(o["stop_price"]) + 0.005:
                     try:

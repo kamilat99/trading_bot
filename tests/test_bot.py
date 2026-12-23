@@ -196,3 +196,22 @@ def test_research_edge_is_measured_against_control():
     e = {k: R.edge(t, t[k], ["symbol", "year"]) for k in ("good", "noise", "is_a")}
     assert e["good"]["edge"] == pytest.approx(0.4, abs=0.08) and e["good"]["t"] > 5
     assert abs(e["noise"]["t"]) < 3 and abs(e["is_a"]["edge"]) < 1e-9
+
+
+@pytest.mark.parametrize("leg_visible", [True, False])
+def test_connection_check_always_cancels_its_order(leg_visible):
+    class Api(FakeBroker):
+        def account(self): return {"status": "ACTIVE", "equity": "100000"}
+        def bracket_buy(self, pl, cid):
+            assert pl.stop < pl.limit < pl.target < 500 and pl.qty == 1
+            legs = [{"id": "s", "side": "sell", "type": "stop", "status": "held"}] if leg_visible else []
+            self.orders = [{"id": "e", "side": "buy", "type": "limit", "status": "new"}, *legs]
+            return {"id": "e", "legs": legs}
+        def cancel(self, i): self.orders = []; self.log.append(i)
+    api = Api("2024-01-02")
+    if leg_visible:
+        live.check(api, 500, sleep=lambda s: None)
+    else:
+        with pytest.raises(SystemExit):
+            live.check(api, 500, sleep=lambda s: None)
+    assert api.log == ["e"]
