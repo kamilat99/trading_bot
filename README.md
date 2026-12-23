@@ -38,6 +38,17 @@ To run it on your own machine instead, set the same two variables and use `pytho
 and then `python -m bot run` once per weekday after 16:15 New York time. Use one or the other,
 never both: each keeps its own record of positions.
 
+## Dashboard on Vercel
+
+A read-only page (`public/`, `api/`) with account value, return versus SPY, positions with their
+stops, waiting orders and closed trades. It reads the Alpaca paper account and cannot trade.
+
+1. In Vercel: Add New > Project, import this repository and deploy. No build settings are needed.
+2. Settings > Environment Variables: add `APCA_API_KEY_ID`, `APCA_API_SECRET_KEY` (paper keys) and
+   `DASHBOARD_PASSWORD` (12+ characters), then redeploy.
+
+These are separate from the GitHub secrets: GitHub trades, Vercel only displays.
+
 Real money needs live keys, `run --live`, and `TRADING_BOT_LIVE=I_ACCEPT_THE_RISK`.
 A `HALT` file in the state folder stops new entries; open positions are still managed. Set `SEC_USER_AGENT` to your own contact string for SEC requests.
 

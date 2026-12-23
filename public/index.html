@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading bot</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Trading bot</h1><span class="badge">Paper account</span>
+  <span id="updated"></span>
+  <button id="refresh" hidden>Refresh</button><button id="signout" hidden>Sign out</button>
+</header>
+<main>
+  <p id="notice" role="status" hidden></p>
+  <section id="gate" class="card" hidden>
+    <form id="login">
+      <h2>Sign in</h2>
+      <label for="pw">Dashboard password</label>
+      <div class="row"><input id="pw" type="password" autocomplete="current-password" required><button class="primary">Sign in</button></div>
+    </form>
+    <div id="setup" hidden>
+      <h2>Finish setup in Vercel</h2>
+      <p>Add these under Settings &gt; Environment Variables, then redeploy:</p>
+      <ul id="missing"></ul>
+      <p>Use your Alpaca <strong>paper</strong> keys. Choose any password of 12 or more characters.</p>
+    </div>
+    <button id="demo" class="link" type="button">Preview with sample data</button>
+  </section>
+  <div id="app" hidden>
+    <section id="tiles" class="tiles" aria-label="Summary"></section>
+    <section class="card">
+      <div class="head"><h2>Return since start</h2><div id="legend" class="legend"></div></div>
+      <div id="chart"></div>
+    </section>
+    <section class="card"><h2>Open positions</h2><div id="positions"></div></section>
+    <section class="card"><h2>Orders waiting to fill</h2><div id="pending"></div></section>
+    <section class="card"><h2>Closed trades</h2><div id="trades"></div></section>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

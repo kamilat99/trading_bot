@@ -30,10 +30,16 @@ jobs:
     steps:
       - id: keys
         run: |
-          if [ -n "$APCA_API_KEY_ID" ] && [ -n "$APCA_API_SECRET_KEY" ]; then
+          missing=""
+          [ -n "$APCA_API_KEY_ID" ] || missing="$missing APCA_API_KEY_ID"
+          [ -n "$APCA_API_SECRET_KEY" ] || missing="$missing APCA_API_SECRET_KEY"
+          if [ -z "$missing" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            echo "::warning::Paper trading is idle. Missing repository secrets:$missing"
           else
-            echo "::warning::Paper trading is idle: add the APCA_API_KEY_ID and APCA_API_SECRET_KEY repository secrets."
+            echo "::error::Missing repository secrets:$missing"
+            exit 1
           fi
       - if: steps.keys.outputs.ok
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -58,6 +64,8 @@ jobs:
           else
             exit "$code"                  # never trade without knowing our own positions
           fi
+          # Stop Vercel from publishing this branch if the repository is connected to it.
+          echo '{"git":{"deploymentEnabled":false}}' > state/paper/vercel.json
           echo "ok=true" >> "$GITHUB_OUTPUT"
       - name: Trade
         if: steps.keys.outputs.ok

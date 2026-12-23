@@ -1,0 +1,9 @@
+bot
+tests
+requirements.txt
+config.toml
+.github
+README.md
+state
+reports
+.cache
