@@ -63,6 +63,17 @@ def cmd_robust(cfg, a):
     print(pd.DataFrame(rows).round(3).to_string(index=False))
 
 
+def cmd_research(cfg, a):
+    from . import research as R
+    t = R.load(cfg, R.FRESH if a.fresh else R.STOCKS)
+    if a.fresh:
+        t = t[~t.symbol.isin(R.ETFS)]
+    for label, period in (("DEV", R.DEV), ("HOLDOUT", R.HOLDOUT)):
+        d, mean = R.study(t, period)
+        print(f"\n{label} {period[0]}..{period[1]}: every eligible day averages {mean:+.3f}R")
+        print(d.round(3).to_string(index=False))
+
+
 def cmd_scan(cfg, a):
     feats = pipeline.build(cfg, fresh=True)
     day = feats["SPY"].index[-1]
@@ -92,6 +103,8 @@ def main():
         q = sub.add_parser(name)
         q.add_argument("--start", default="2015-06-01")
         q.add_argument("--end")
+    sub.add_parser("research", help="do entry signals beat a matched control?"
+                   ).add_argument("--fresh", action="store_true", help="use the second stock list")
     sub.add_parser("scan", help="today's signals, no orders")
     sub.add_parser("run", help="after-close trading cycle (paper by default)"
                    ).add_argument("--live", action="store_true")

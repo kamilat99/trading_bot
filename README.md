@@ -14,6 +14,7 @@ stops with multi-R targets keep losses small relative to wins. It trades through
 pip install -r requirements.txt
 python -m bot backtest            # history, no keys needed
 python -m bot robust              # parameter sensitivity and random-entry control
+python -m bot research            # entry signals versus a matched control (--fresh: second list)
 python -m bot scan                # latest signals, sends nothing
 python -m bot run                 # after-close cycle on your Alpaca PAPER account
 ```
@@ -78,6 +79,23 @@ June 2015 to 23 Dec 2026, 3 bps slippage per side, dividends and cash interest i
   `config.toml` or the bot will hold through reports.
 
 The settings were chosen before testing and were not tuned to improve these figures.
+
+## Search for a better entry
+
+`bot/research.py` tested 13 entries (the current two plus dips, 52-week highs, squeezes, volume
+thrusts, earnings drift, 12-month momentum and relative technical score) on 77 symbols
+chosen by 2015 size. Each was compared with entering on every other eligible day, using the bot's
+stops and exits. The pass mark was an edge with t >= 1.65 on data not used to choose the signal.
+
+| Finalist | Where it was found | Unseen data | Result |
+|---|---|---|---|
+| Top 20% technical score that day | 2015-2020: +0.08R, t 1.7 | 2021-2026: -0.05R, t -1.4 | failed |
+| Buying strong earnings reactions | both periods: +0.23R / +0.29R | 127 other stocks: +0.02R, t 0.3 | failed |
+
+Nothing passed, so **the entry rules are unchanged**. These periods and lists are now used up:
+picking a winner from the printed tables would be curve fitting. A new idea needs new
+data, such as intraday bars, analyst estimate revisions, or forward paper trading. Both lists
+omit companies that were later acquired or delisted.
 
 ## Limits
 

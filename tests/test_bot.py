@@ -181,3 +181,18 @@ def test_live_refuses_stale_data_and_open_market(tmp_path):
     api.is_open = True
     with pytest.raises(SystemExit):
         go(api, f, tmp_path)
+
+
+def test_research_edge_is_measured_against_control():
+    from bot import research as R
+    g = np.random.default_rng(1)
+    n = 6000
+    t = pd.DataFrame({"symbol": g.choice(["A", "B"], n), "date": g.choice(pd.bdate_range("2016-01-01", periods=1000), n),
+                      "good": g.random(n) < .2, "noise": g.random(n) < .2})
+    t["year"] = t.date.dt.year
+    # A is simply a better stock; only "good" days add anything beyond that.
+    t["r"] = g.normal(0, 1, n) + (t.symbol == "A") * 1.0 + t.good * 0.5
+    t["is_a"] = t.symbol == "A"
+    e = {k: R.edge(t, t[k], ["symbol", "year"]) for k in ("good", "noise", "is_a")}
+    assert e["good"]["edge"] == pytest.approx(0.4, abs=0.08) and e["good"]["t"] > 5
+    assert abs(e["noise"]["t"]) < 3 and abs(e["is_a"]["edge"]) < 1e-9
